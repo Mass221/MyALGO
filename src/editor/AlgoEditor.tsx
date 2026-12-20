@@ -1,13 +1,24 @@
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import {
-  HighlightStyle,
-  syntaxHighlighting,
+  cursorCharLeft,
+  cursorCharRight,
+  cursorLineDown,
+  cursorLineUp,
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+} from '@codemirror/commands';
+import {
   bracketMatching,
+  HighlightStyle,
   indentOnInput,
+  indentUnit,
+  syntaxHighlighting,
 } from '@codemirror/language';
 import {
   Compartment,
   EditorState,
+  Prec,
   RangeSet,
   StateEffect,
   StateField,
@@ -24,11 +35,11 @@ import {
   lineNumbers,
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
-import { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { normalizeWord } from '../engine/tokens';
 import { algoAutocomplete, algoStreamLanguage } from './algoLanguage';
 
 const setActiveLineEffect = StateEffect.define<number | null>();
-const toggleBreakpointEffect = StateEffect.define<number>();
 const setBreakpointsEffect = StateEffect.define<Set<number>>();
 
 const debugLineMark = Decoration.line({ class: 'cm-debug-active-line' });
@@ -66,17 +77,12 @@ const breakpointMarker = new BreakpointMarker();
 const breakpointField = StateField.define<Set<number>>({
   create: () => new Set(),
   update(set, tr) {
-    let next = set;
     for (const e of tr.effects) {
-      if (e.is(toggleBreakpointEffect)) {
-        next = new Set(set);
-        if (next.has(e.value)) next.delete(e.value);
-        else next.add(e.value);
-      } else if (e.is(setBreakpointsEffect)) {
-        next = new Set(e.value);
+      if (e.is(setBreakpointsEffect)) {
+        return new Set(e.value);
       }
     }
-    return next;
+    return set;
   },
 });
 
@@ -104,8 +110,43 @@ const lightHighlight = HighlightStyle.define([
   { tag: tags.variableName, color: '#0f172a' },
 ]);
 
+const INDENT_STEP = '  ';
+
+function shouldIncreaseIndentAfter(lineText: string): boolean {
+  const trimmed = lineText.replace(/\/\/.*$/, '').trim();
+  if (!trimmed) return false;
+  const norm = normalizeWord(trimmed);
+  if (
+    /^(debut|variables?|constantes?|types?|sinon|repeter)$/.test(norm) ||
+    /\b(alors|faire|enregistrement|structure)$/.test(norm) ||
+    /^cas\b.*:$/.test(norm)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function smartEnterCommand(view: EditorView): boolean {
+  const { from, to } = view.state.selection.main;
+  const line = view.state.doc.lineAt(from);
+  const leadingSpaces = line.text.match(/^[ \t]*/)?.[0] ?? '';
+  const beforeCursor = line.text.slice(0, from - line.from);
+  const extraIndent = shouldIncreaseIndentAfter(beforeCursor) ? INDENT_STEP : '';
+  const insert = '\n' + leadingSpaces + extraIndent;
+  view.dispatch({
+    changes: { from, to, insert },
+    selection: { anchor: from + insert.length },
+    scrollIntoView: true,
+  });
+  return true;
+}
+
+export type CursorDirection = 'left' | 'right' | 'up' | 'down';
+
 export interface AlgoEditorHandle {
   insertSnippet: (text: string) => void;
+  indent: () => void;
+  moveCursor: (dir: CursorDirection) => void;
   focus: () => void;
 }
 
@@ -139,7 +180,28 @@ export const AlgoEditor = forwardRef<AlgoEditorHandle, AlgoEditorProps>(function
       view.dispatch({
         changes: { from, to, insert: text },
         selection: { anchor: from + text.length },
+        scrollIntoView: true,
       });
+      view.focus();
+    },
+    indent() {
+      const view = viewRef.current;
+      if (!view) return;
+      const { from, to } = view.state.selection.main;
+      view.dispatch({
+        changes: { from, to, insert: INDENT_STEP },
+        selection: { anchor: from + INDENT_STEP.length },
+        scrollIntoView: true,
+      });
+      view.focus();
+    },
+    moveCursor(dir: CursorDirection) {
+      const view = viewRef.current;
+      if (!view) return;
+      if (dir === 'left') cursorCharLeft(view);
+      else if (dir === 'right') cursorCharRight(view);
+      else if (dir === 'up') cursorLineUp(view);
+      else if (dir === 'down') cursorLineDown(view);
       view.focus();
     },
     focus() {
@@ -181,6 +243,8 @@ export const AlgoEditor = forwardRef<AlgoEditorHandle, AlgoEditorProps>(function
         highlightActiveLine(),
         history(),
         bracketMatching(),
+        indentUnit.of(INDENT_STEP),
+        EditorState.tabSize.of(2),
         indentOnInput(),
         algoStreamLanguage,
         algoAutocomplete,
@@ -189,6 +253,7 @@ export const AlgoEditor = forwardRef<AlgoEditorHandle, AlgoEditorProps>(function
         themeCompartment.current.of(
           syntaxHighlighting(theme === 'dark' ? darkHighlight : lightHighlight)
         ),
+        Prec.high(keymap.of([{ key: 'Enter', run: smartEnterCommand }])),
         keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
@@ -216,7 +281,6 @@ export const AlgoEditor = forwardRef<AlgoEditorHandle, AlgoEditorProps>(function
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sync external document changes (switching files / examples)
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
@@ -228,7 +292,6 @@ export const AlgoEditor = forwardRef<AlgoEditorHandle, AlgoEditorProps>(function
     }
   }, [value]);
 
-  // Sync active debug line
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
@@ -239,14 +302,12 @@ export const AlgoEditor = forwardRef<AlgoEditorHandle, AlgoEditorProps>(function
     }
   }, [activeLine]);
 
-  // Sync breakpoints
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
     view.dispatch({ effects: setBreakpointsEffect.of(breakpoints) });
   }, [breakpoints]);
 
-  // Sync theme
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;

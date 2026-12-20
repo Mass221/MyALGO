@@ -1,5 +1,9 @@
+import type { CursorDirection } from '../editor/AlgoEditor';
+
 interface MobileSymbolBarProps {
   onInsert: (text: string) => void;
+  onIndent: () => void;
+  onMoveCursor: (dir: CursorDirection) => void;
 }
 
 const SYMBOLS = [
@@ -22,16 +26,72 @@ const SYMBOLS = [
   { label: 'Répéter', insert: "Répéter\n  \nJusqu'à " },
 ];
 
-export function MobileSymbolBar({ onInsert }: MobileSymbolBarProps) {
+export function MobileSymbolBar({ onInsert, onIndent, onMoveCursor }: MobileSymbolBarProps) {
   return (
-    <div className="symbol-bar" role="toolbar" aria-label="Symboles rapides">
+    <div className="symbol-bar" role="toolbar" aria-label="Symboles rapides et navigation">
+      <button
+        type="button"
+        className="symbol-btn symbol-btn-nav"
+        title="Tabulation"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          onIndent();
+        }}
+      >
+        ⇥
+      </button>
+      <button
+        type="button"
+        className="symbol-btn symbol-btn-nav"
+        title="Curseur à gauche"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          onMoveCursor('left');
+        }}
+      >
+        ◀
+      </button>
+      <button
+        type="button"
+        className="symbol-btn symbol-btn-nav"
+        title="Curseur en haut"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          onMoveCursor('up');
+        }}
+      >
+        ▲
+      </button>
+      <button
+        type="button"
+        className="symbol-btn symbol-btn-nav"
+        title="Curseur en bas"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          onMoveCursor('down');
+        }}
+      >
+        ▼
+      </button>
+      <button
+        type="button"
+        className="symbol-btn symbol-btn-nav"
+        title="Curseur à droite"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          onMoveCursor('right');
+        }}
+      >
+        ▶
+      </button>
+      <span className="symbol-sep" aria-hidden="true" />
       {SYMBOLS.map((s) => (
         <button
           key={s.label}
           type="button"
           className="symbol-btn"
           onMouseDown={(e) => {
-            e.preventDefault(); // Keep keyboard / editor focus on mobile
+            e.preventDefault();
             onInsert(s.insert);
           }}
         >

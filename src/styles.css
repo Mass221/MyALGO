@@ -175,12 +175,12 @@ body,
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr) 280px;
+  grid-template-columns: 250px minmax(0, 1fr);
   overflow: hidden;
 }
 
 .workspace.sidebar-hidden {
-  grid-template-columns: 0 minmax(0, 1fr) 280px;
+  grid-template-columns: 0 minmax(0, 1fr);
 }
 
 .workspace.sidebar-hidden .pane-files {
@@ -197,11 +197,6 @@ body,
 
 .pane-files {
   border-right: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.pane-vars {
-  border-left: 1px solid var(--border);
   background: var(--surface);
 }
 
@@ -250,6 +245,65 @@ body,
 .editor-container .cm-debug-active-line {
   background: var(--debug-line) !important;
   box-shadow: inset 3px 0 0 var(--warn);
+}
+
+/* Autocomplete tooltip — adapts to dark & light themes */
+.cm-tooltip {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35) !important;
+  overflow: hidden;
+}
+
+.cm-tooltip-autocomplete > ul {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace !important;
+  font-size: 13px !important;
+  max-height: 220px !important;
+}
+
+.cm-tooltip-autocomplete > ul > li {
+  color: var(--text) !important;
+  padding: 5px 10px !important;
+}
+
+.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: var(--accent-strong) !important;
+  color: #ffffff !important;
+}
+
+.cm-tooltip-autocomplete > ul > li[aria-selected] .cm-completionDetail,
+.cm-tooltip-autocomplete > ul > li[aria-selected] .cm-completionIcon {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.cm-completionLabel {
+  color: inherit !important;
+}
+
+.cm-completionDetail {
+  color: var(--text-muted) !important;
+  font-style: italic;
+  margin-left: 8px;
+}
+
+.cm-completionMatchedText {
+  text-decoration: none !important;
+  color: var(--accent) !important;
+  font-weight: 700;
+}
+
+.cm-tooltip-autocomplete > ul > li[aria-selected] .cm-completionMatchedText {
+  color: #fde047 !important;
+}
+
+.cm-tooltip.cm-completionInfo {
+  background: var(--surface-2) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+  padding: 6px 10px !important;
+  font-size: 12px !important;
 }
 
 .cm-breakpoint-gutter {
@@ -597,6 +651,21 @@ body,
   color: #fff;
 }
 
+.symbol-btn-nav {
+  min-width: 34px;
+  padding: 0 8px;
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: var(--accent);
+}
+
+.symbol-sep {
+  width: 1px;
+  background: var(--border);
+  flex-shrink: 0;
+  margin: 4px 2px;
+}
+
 /* Mobile bottom nav */
 .mobile-nav {
   display: none;
@@ -604,7 +673,7 @@ body,
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface);
   border-top: 1px solid var(--border);
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   flex-shrink: 0;
 }
 
@@ -659,7 +728,6 @@ body,
 
   .workspace.mobile-tab-code .pane-center,
   .workspace.mobile-tab-console .pane-console-mobile,
-  .workspace.mobile-tab-vars .pane-vars,
   .workspace.mobile-tab-files .pane-files {
     display: flex;
   }

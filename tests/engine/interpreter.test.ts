@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AlgoAbortError, AlgoError, runAlgo, tokenize } from '../../src/engine';
+import { AlgoAbortError, AlgoError, compileAlgo, runAlgo, tokenize } from '../../src/engine';
+import { EXAMPLES } from '../../src/data/examples';
 
 async function execCollect(source: string, inputs: string[] = []) {
   const output: string[] = [];
@@ -213,5 +214,12 @@ describe('Interpréteur MyALGO', () => {
       Fin
     `);
     expect(lines).toEqual(['4', 'ALGO', '6', 'Deux ou Trois']);
+  });
+
+  it('compile tous les exemples intégrés sans erreur de syntaxe', () => {
+    expect(EXAMPLES.length).toBeGreaterThanOrEqual(15);
+    for (const ex of EXAMPLES) {
+      expect(() => compileAlgo(ex.code), `Erreur dans l'exemple '${ex.title}'`).not.toThrow();
+    }
   });
 });

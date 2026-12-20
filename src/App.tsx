@@ -4,19 +4,17 @@ import {
   Code2,
   FolderOpen,
   Moon,
+  PanelLeft,
   Pause,
   Play,
   Square,
   StepForward,
   Sun,
   Terminal,
-  Layers,
-  PanelLeft,
 } from 'lucide-react';
 import { ConsolePanel, type ConsoleEntry } from './components/ConsolePanel';
 import { FileDrawer } from './components/FileDrawer';
 import { MobileSymbolBar } from './components/MobileSymbolBar';
-import { VariablesPanel } from './components/VariablesPanel';
 import type { AlgoExample } from './data/examples';
 import { AlgoEditor, type AlgoEditorHandle } from './editor/AlgoEditor';
 import {
@@ -25,7 +23,6 @@ import {
   compileAlgo,
   Interpreter,
   type StepSnapshot,
-  type VariableSnapshot,
 } from './engine';
 import {
   createNewFile,
@@ -37,7 +34,7 @@ import {
   type AlgoFile,
 } from './storage/fileStore';
 
-type MobileTab = 'code' | 'console' | 'vars' | 'files';
+type MobileTab = 'code' | 'console' | 'files';
 type RunStatus = 'idle' | 'running' | 'paused';
 
 export function App() {
@@ -57,9 +54,6 @@ export function App() {
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null);
   const [status, setStatus] = useState<RunStatus>('idle');
   const [activeLine, setActiveLine] = useState<number | null>(null);
-  const [variables, setVariables] = useState<VariableSnapshot[]>([]);
-  const [callStack, setCallStack] = useState<string[]>([]);
-  const [stepCount, setStepCount] = useState(0);
   const [breakpoints, setBreakpoints] = useState<Set<number>>(() => new Set());
 
   const editorRef = useRef<AlgoEditorHandle>(null);
@@ -172,12 +166,8 @@ export function App() {
 
       const source = activeFile.code;
       setConsoleEntries([]);
-      setVariables([]);
-      setCallStack([]);
-      setStepCount(0);
       setActiveLine(null);
 
-      // On mobile, switch to Console when running normally
       if (!debugMode && window.innerWidth < 900) {
         setMobileTab('console');
       }
@@ -224,17 +214,11 @@ export function App() {
           const hitBreakpoint = breakpointsRef.current.has(snap.line);
           if (stepModeRef.current || pausedRef.current || hitBreakpoint) {
             setActiveLine(snap.line);
-            setVariables(snap.variables);
-            setCallStack(snap.callStack);
-            setStepCount(snap.stepCount);
             setStatus('paused');
             pausedRef.current = true;
             await new Promise<void>((resolve) => {
               stepResolverRef.current = resolve;
             });
-          } else if (snap.stepCount % 25 === 0) {
-            setVariables(snap.variables);
-            setStepCount(snap.stepCount);
           }
         },
       });
@@ -243,8 +227,6 @@ export function App() {
       try {
         const res = await interpreter.run();
         const elapsed = Math.round(performance.now() - startTime);
-        setVariables(res.variables);
-        setStepCount(res.steps);
         setActiveLine(null);
         appendConsole('system', `✓ Exécution terminée (${res.steps} étape(s), ${elapsed} ms)`);
       } catch (err) {
@@ -267,7 +249,6 @@ export function App() {
     [activeFile.code, appendConsole, resumeRun, status, stepNext]
   );
 
-  // Keyboard shortcuts for PC
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'F5' && !e.shiftKey) {
@@ -439,7 +420,11 @@ export function App() {
               theme={theme}
             />
           </div>
-          <MobileSymbolBar onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)} />
+          <MobileSymbolBar
+            onInsert={(snippet) => editorRef.current?.insertSnippet(snippet)}
+            onIndent={() => editorRef.current?.indent()}
+            onMoveCursor={(dir) => editorRef.current?.moveCursor(dir)}
+          />
           <div className="desktop-console-slot">
             <ConsolePanel
               entries={consoleEntries}
@@ -458,15 +443,6 @@ export function App() {
             onClear={() => setConsoleEntries([])}
           />
         </section>
-
-        <aside className="pane pane-vars">
-          <VariablesPanel
-            variables={variables}
-            callStack={callStack}
-            activeLine={activeLine}
-            stepCount={stepCount}
-          />
-        </aside>
       </main>
 
       <nav className="mobile-nav" aria-label="Navigation principale">
@@ -486,14 +462,6 @@ export function App() {
           <Terminal size={18} />
           <span>Console</span>
           {pendingPrompt !== null && <span className="nav-dot" />}
-        </button>
-        <button
-          className={`mobile-nav-btn ${mobileTab === 'vars' ? 'active' : ''}`}
-          onClick={() => setMobileTab('vars')}
-          type="button"
-        >
-          <Layers size={18} />
-          <span>Variables</span>
         </button>
         <button
           className={`mobile-nav-btn ${mobileTab === 'files' ? 'active' : ''}`}
