@@ -1,0 +1,7 @@
+node_modules
+dist
+android/app/build
+src-tauri/target
+tsconfig.tsbuildinfo
+*.local
+.DS_Store
